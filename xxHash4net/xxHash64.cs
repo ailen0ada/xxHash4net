@@ -90,28 +90,43 @@ namespace System.Security.Cryptography
         /// <param name="array">The input to compute the hash code for. </param><param name="ibStart">The offset into the byte array from which to begin using data. </param><param name="cbSize">The number of bytes in the byte array to use as data. </param>
         protected override void HashCore(byte[] array, int ibStart, int cbSize)
         {
-            array.ForEachSlice(ibStart, cbSize, 32,
-                (dataGroup, pos, len) =>
-                {
-                    for (var x = pos; x < pos + len; x += 32)
-                    {
-                        for (var y = 0; y < 4; ++y)
-                        {
-                            var val = intermediate.Values[y];
-                            val += UnSafeGetUInt64(dataGroup, x + (y << 3)) * primes64[1];
-                            val = val.RotateLeft(31);
-                            val *= primes64[0];
-                            intermediate.Values[y] = val;
-                        }
-                    }
-                    intermediate.Length += (ulong)len;
-                },
-                (remainder, pos, len) =>
-                {
-                    Buffer.BlockCopy(remainder, pos, intermediate.Payload, 0, len);
-                    intermediate.Length += (ulong)len;
-                    intermediate.MemorySize = len;
-                });
+            var pos = ibStart;
+            var end = ibStart + cbSize;
+            intermediate.Length += (ulong)cbSize;
+
+            // Complete the stripe buffered by a previous call before touching new input.
+            if (intermediate.MemorySize > 0)
+            {
+                var fill = Math.Min(32 - intermediate.MemorySize, cbSize);
+                Buffer.BlockCopy(array, pos, intermediate.Payload, intermediate.MemorySize, fill);
+                intermediate.MemorySize += fill;
+                pos += fill;
+                if (intermediate.MemorySize < 32)
+                    return;
+                ProcessStripe(intermediate.Payload, 0);
+                intermediate.MemorySize = 0;
+            }
+
+            for (; end - pos >= 32; pos += 32)
+                ProcessStripe(array, pos);
+
+            if (pos < end)
+            {
+                Buffer.BlockCopy(array, pos, intermediate.Payload, 0, end - pos);
+                intermediate.MemorySize = end - pos;
+            }
+        }
+
+        private void ProcessStripe(byte[] data, int offset)
+        {
+            for (var y = 0; y < 4; ++y)
+            {
+                var val = intermediate.Values[y];
+                val += UnSafeGetUInt64(data, offset + (y << 3)) * primes64[1];
+                val = val.RotateLeft(31);
+                val *= primes64[0];
+                intermediate.Values[y] = val;
+            }
         }
 
         /// <summary>

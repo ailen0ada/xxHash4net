@@ -14,8 +14,13 @@
     <RepositoryUrl>https://github.com/ailen0ada/xxHash4net</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageTags>xxhash hashalgorithm</PackageTags>
-    <Version>1.2.0</Version>
+    <Version>1.2.1</Version>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Allows building the net40 target on non-Windows hosts -->
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="All" />
+  </ItemGroup>
 
 
 </Project>
